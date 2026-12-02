@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>加密经营报告</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fa;color:#24344d;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+  main{max-width:420px;margin:18px;padding:24px 28px;border:1px solid #e3eaf4;border-radius:16px;background:#fff}
+  h1{margin:0;font-size:19px}p{margin:8px 0 0;color:#4b5b72}
+  iframe{display:block;width:100%;height:100vh;height:100dvh;border:0}
+</style>
+<main><h1>加密经营报告</h1><p id="status" role="status">正在加载报告…</p></main>
+<noscript><p>启用 JavaScript 后即可打开加密报告。</p></noscript>
+<script>
+  async function showReport() {
+    const status = document.getElementById('status');
+    const fragment = new URLSearchParams(location.hash.slice(1)).get('k');
+    if (!fragment) {
+      status.textContent = '链接缺少访问密钥，请打开完整的分享链接。';
+      return;
+    }
+    if (!/^[A-Za-z0-9_-]{43}$/.test(fragment)) {
+      status.textContent = '访问密钥格式有误，请重新打开完整链接。';
+      return;
+    }
+    const key = Uint8Array.from(atob(fragment.replace(/-/g,'+').replace(/_/g,'/')+'='), char => char.charCodeAt(0));
+    let bytes;
+    try {
+      const response = await fetch('report.bin', {cache:'no-store'});
+      if (!response.ok) throw new Error('HTTP '+response.status);
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } catch {
+      status.textContent = '报告文件加载失败，请刷新页面。';
+      return;
+    }
+    let plain;
+    try {
+      const cryptoKey = await crypto.subtle.importKey('raw',key,'AES-GCM',false,['decrypt']);
+      plain = await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},cryptoKey,bytes.slice(12));
+    } catch {
+      status.textContent = '报告解密失败，请检查链接是否完整。';
+      return;
+    }
+    const frame = document.createElement('iframe');
+    frame.title = '双产品放量对照看板';
+    frame.setAttribute('sandbox','allow-scripts allow-downloads');
+    frame.srcdoc = new TextDecoder('utf-8',{fatal:true}).decode(plain);
+    document.body.replaceChildren(frame);
+  }
+  showReport();
+</script>
+</html>
