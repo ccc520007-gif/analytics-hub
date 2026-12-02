@@ -632,10 +632,18 @@
   }
 
   function buildInjectedHtml(payload) {
+    var layoutStyle = '<style id="hub-fluid-layout">header>nav,body>nav,body>main,body>.wrap,body>.container,body>.page{max-width:none!important;width:100%!important;box-sizing:border-box!important}<\/style>';
     var patch = "document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(!a)return;var h=a.getAttribute('href')||'';if(!/\\.csv$/i.test(h))return;var n=h.split('/').pop();var c=(window.__CSVS||{})[n];if(c==null)return;e.preventDefault();var b=new Blob([c],{type:'text/csv;charset=utf-8'});var u=URL.createObjectURL(b);var t=document.createElement('a');t.href=u;t.download=n;t.click();setTimeout(function(){URL.revokeObjectURL(u);},5000);},true);";
     var inject = '<script>window.__CSVS=' + JSON.stringify(payload.csv || {}).replace(/</g, '\\u003c') + ';' + patch + '<\/script>';
     var html = payload.html || '';
     var lower = html.toLowerCase();
+    var headIdx = lower.lastIndexOf('</head>');
+    if (headIdx >= 0) {
+      html = html.slice(0, headIdx) + layoutStyle + html.slice(headIdx);
+    } else {
+      html = layoutStyle + html;
+    }
+    lower = html.toLowerCase();
     var idx = lower.lastIndexOf('</body>');
     if (idx >= 0) {
       return html.slice(0, idx) + inject + html.slice(idx);
